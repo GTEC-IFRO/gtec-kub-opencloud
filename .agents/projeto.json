@@ -1,0 +1,23 @@
+{
+  "base": "jhordanomalacarne/skills",
+  "dominios": [
+    "infra",
+    "redes",
+    "seguranca"
+  ],
+  "itens": [
+    "provisionando-servicos-no-kubernetes",
+    "implementing-network-policies-for-kubernetes",
+    "scanning-iac-and-images-with-trivy",
+    "implementing-secret-scanning-with-gitleaks",
+    "proxmox-management",
+    "kubernetes-management",
+    "provisionando-proxmox-com-terraform",
+    "auditing-kubernetes-cluster-rbac"
+  ],
+  "copias": [],
+  "perfil": [
+    "infra-redes",
+    "sec-kubernetes"
+  ]
+}
