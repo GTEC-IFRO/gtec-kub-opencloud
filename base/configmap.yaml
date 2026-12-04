@@ -49,6 +49,11 @@ data:
   # Os clientes desktop e mobile usam IDs fixos nos aplicativos: OpenCloudDesktop, OpenCloudAndroid, OpenCloudIOS.
   WEB_OIDC_CLIENT_ID: "opencloud-web"
 
+  # Links públicos: senha opcional (decisão do usuário, 2026-12-03). O padrão da v9.1.1 é exigir
+  # senha em todo link (PublicShareMustHavePassword: true em sharing e frontend). Links com
+  # escrita já são opcionais por padrão (OC_SHARING_PUBLIC_WRITEABLE_SHARE_MUST_HAVE_PASSWORD).
+  OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD: "false"
+
   # Armazenamento: conteúdo dos arquivos no RustFS (S3), metadados no PVC (/var/lib/opencloud).
   # O driver não tem migração para outro: a escolha é definitiva para os dados gravados.
   STORAGE_USERS_DRIVER: "decomposeds3"
