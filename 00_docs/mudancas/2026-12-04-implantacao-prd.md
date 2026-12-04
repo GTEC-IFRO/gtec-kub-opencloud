@@ -105,5 +105,5 @@ Teste de fora (`https://cloud.gtec.ifro.edu.br`, a partir de 06:40 UTC):
 - **cota padrão:** o primeiro usuário novo só com `opencloudUser` recebeu espaço pessoal com `user.oc.quota` = 5368709120 (5 GiB), visível no web; o admin ficou sem cota, como previsto.
 
 Pendências:
-- `could not get group: itemNotFound` no serviço `graph` (8 vezes): causa não investigada; não aparece para o usuário.
+- Grupos já criados na prd pela sincronização do claim `groups` (10, de 06:42 a 07:20 UTC): remover à mão no web (configurações de administração → Grupos). O `could not get group: itemNotFound` do `graph` era a busca anterior à criação de cada grupo; a sincronização foi desligada em 2026-12-04 (`PROXY_AUTOPROVISION_CLAIM_GROUPS=opencloud_groups`, claim inexistente).
 - Cliente desktop e apps móveis não testados na prd.

@@ -41,6 +41,10 @@ data:
   PROXY_USER_CS3_CLAIM: "username"
   PROXY_AUTOPROVISION_ACCOUNTS: "true"
   PROXY_AUTOPROVISION_CLAIM_USERNAME: "sub"
+  # Sem sincronização de grupos do Keycloak (decisão do usuário, 2026-12-04). O padrão "groups"
+  # criaria no OpenCloud todos os grupos do usuário no realm, inclusive os de outras aplicações,
+  # visíveis na busca de compartilhamento. Aponta para um claim que não existe nos tokens.
+  PROXY_AUTOPROVISION_CLAIM_GROUPS: "opencloud_groups"
   # Papel pela claim `roles` do token: opencloudAdmin, opencloudSpaceAdmin, opencloudUser, opencloudGuest.
   # Sem nenhuma dessas roles o login é recusado, e é isso que restringe o acesso ao grupo do Keycloak.
   PROXY_ROLE_ASSIGNMENT_DRIVER: "oidc"
