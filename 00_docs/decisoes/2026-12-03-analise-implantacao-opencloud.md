@@ -101,6 +101,7 @@ Collabora ou ONLYOFFICE (edição online via WOPI), SMTP para notificações, Cl
 | NetBird → ingress por HTTPS com o certificado padrão do ingress, como o metabase | **decidido** (usuário, 2026-12-03) |
 | Links públicos permitidos sem senha obrigatória | **decidido** (usuário, 2026-12-03) |
 | Backup: só o Velero (PVC diário, com o pod rodando); bucket sem cópia até o backup externo do RustFS | **decidido** (usuário, 2026-12-03), **risco aceito** |
+| Cota padrão por role: **hml sem cota**; **prd com cota** por role (valores a definir na implantação da prd) | **decidido** (usuário, 2026-12-04) |
 
 ## Fatos levantados no provisionamento (2026-12-03, leitura no cluster)
 
@@ -110,3 +111,12 @@ Collabora ou ONLYOFFICE (edição online via WOPI), SMTP para notificações, Cl
 - Não há VolumeSnapshotClass, CiliumNetworkPolicy nem CiliumClusterwideNetworkPolicy.
 - O certificado autoassinado do RustFS cobre os três tiers (`s3-0N.local`) e vale até 2036.
 - O OpenCloud 9.1.1 roda como UID 1000, e a porta de debug escuta só no loopback (o `/config` expõe segredos). A sonda é `opencloud proxy health`.
+
+## Cota padrão (levantado em 2026-12-04, código da v9.1.1)
+
+- A cota padrão dos espaços pessoais é definida **por role** no proxy, na chave `role_quotas` do `proxy.yaml`. Não há variável de ambiente (`RoleQuotas` só tem tag `yaml`). Fonte: `docs/admin/configuration/storage/set-default-quota.md` e `services/proxy/pkg/middleware/create_home.go`.
+- Ela é aplicada só na criação do espaço pessoal (primeiro login). **Usuários que já existem não são afetados**; a cota deles se ajusta à mão no web.
+- IDs das roles: User `d7beeea8-8ff4-406b-8fb6-ab2dd81e6b11`, SpaceAdmin `2aadd357-682c-406b-8874-293091995fdd`, Admin `71881883-1768-46bd-a24d-a356a2afdf7f`, Guest `38071a68-456a-4553-846a-fa67bf5596cc`.
+- `OC_SPACES_DEFAULT_QUOTA` vale só para **espaços de projeto** criados pela API (`graph/pkg/service/v0/drives.go`).
+- `OC_SPACES_MAX_QUOTA` (cota máxima global) é passada aos drivers `decomposed` e `posix`, mas **não ao `decomposeds3`** (`storage-users/pkg/revaconfig/drivers.go`).
+- Plano para a prd: `overlays/prd/proxy.yaml` gerado como ConfigMap e montado com `subPath` em `/etc/opencloud/proxy.yaml`, dentro do `emptyDir` que já ocupa `/etc/opencloud`. Validar com um usuário novo. Os valores por role ficam para a implantação da prd.
