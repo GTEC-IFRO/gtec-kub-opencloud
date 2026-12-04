@@ -16,7 +16,7 @@ Manifestos Kustomize do [OpenCloud](https://opencloud.eu/en/opencloud-community)
 | | hml | prd |
 |---|---|---|
 | Namespace | `opencloud-hml` | `opencloud-prd` |
-| URL | `https://opencloud.hml.gtec.ifro.edu.br` (só VPN) | `https://opencloud.gtec.ifro.edu.br` (internet) |
+| URL | `https://cloud-hml.gtec.ifro.edu.br` (só VPN) | `https://opencloud.gtec.ifro.edu.br` (internet) |
 | Keycloak (realm `gtec`) | `keycloak-hml.gtec.ifro.edu.br` | `keycloak.gtec.ifro.edu.br` |
 | Bucket (RustFS s3-03) | `opencloud-hml` | `opencloud-prd` |
 | PVC de metadados | 10Gi `proxmox-ceph-hdd15k-retain` | 20Gi `proxmox-ceph-hdd15k-retain` |
@@ -88,7 +88,7 @@ Quem executa é o usuário. São alterações em serviços compartilhados (níve
       Os IDs dos clientes nativos são fixos nos aplicativos e não podem ser renomeados. A fonte é `opencloud-compose` (branch `stable-9.1`), em `config/keycloak/clients/`.
 3. **DNS e NetBird:**
    - prd: `opencloud.gtec.ifro.edu.br`, publicado no proxy reverso do NetBird apontando para o ingress (10.100.30.21) com HTTPS, como o metabase, e com *Preserve Full Path*.
-   - hml: `opencloud.hml.gtec.ifro.edu.br`, com NetBird-Only Access.
+   - hml: `cloud-hml.gtec.ifro.edu.br`, com NetBird-Only Access.
 
 ## Implantação
 
@@ -121,7 +121,7 @@ $P nslookup keycloak-hml.gtec.ifro.edu.br                 # anote o IP: está na
 $P wget -S --no-check-certificate -T 10 -O /dev/null https://s3-03.local.gtec.ifro.edu.br/ 2>&1 | head -3
 $P wget -q -T 10 -O - https://keycloak-hml.gtec.ifro.edu.br/realms/gtec/.well-known/openid-configuration | head -c 120; echo
 kubectl -n opencloud-hml logs deploy/opencloud | grep -iE 'error|fatal|read-only|x509|certificate' | head
-curl -sk --resolve opencloud.hml.gtec.ifro.edu.br:443:10.100.30.21 https://opencloud.hml.gtec.ifro.edu.br/status.php
+curl -sk --resolve cloud-hml.gtec.ifro.edu.br:443:10.100.30.21 https://cloud-hml.gtec.ifro.edu.br/status.php
 ```
 
 O `wget` do busybox da imagem serve para testar o alcance. Ele não usa o certificado extra que o processo Go recebe por `SSL_CERT_DIR`. A cadeia TLS do S3 é confirmada pelo teste funcional (upload grande, download, versões, lixeira) e pela ausência de `x509` no log.

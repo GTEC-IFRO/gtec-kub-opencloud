@@ -6,7 +6,7 @@
   - RustFS `s3-03`: bucket `opencloud-hml` e uma conta de serviço;
   - `keycloak-hml`, realm `gtec`: roles, grupos, client scope e clientes;
   - Vault: caminho KV novo;
-  - NetBird e DNS: `opencloud.hml.gtec.ifro.edu.br`.
+  - NetBird e DNS: `cloud-hml.gtec.ifro.edu.br`.
 
 ## Análise de impacto (nível 2)
 
@@ -46,7 +46,7 @@ Os comandos ficam no ambiente de comandos de projeto (`orb -m ubuntu` no macbook
    kubectl -n opencloud-hml rollout status deploy/opencloud --timeout=10m
    ```
 6. **Saídas de dentro do pod:** os comandos estão no README, seção "Validação". Confira se o IP do Keycloak que o pod resolve está na NetworkPolicy. Se a descoberta OIDC falhar, aplique a alternativa da seção "Keycloak de dentro do cluster" (é outra alteração).
-7. **DNS e NetBird:** publique `opencloud.hml.gtec.ifro.edu.br` com NetBird-Only Access, apontando para 10.100.30.21 com HTTPS e Preserve Full Path. Faça o teste funcional pela VPN, conforme a lista do README.
+7. **DNS e NetBird:** publique `cloud-hml.gtec.ifro.edu.br` com NetBird-Only Access, apontando para 10.100.30.21 com HTTPS e Preserve Full Path. Faça o teste funcional pela VPN, conforme a lista do README.
 
 ## Rollback
 
