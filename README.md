@@ -147,7 +147,7 @@ Teste funcional pela VPN:
 
 ### Cota padrão (só prd)
 
-A prd monta `overlays/prd/proxy.yaml` em `/etc/opencloud/proxy.yaml` com `role_quotas`: `opencloudUser` 5 GiB, `opencloudGuest` 1 GiB, Admin e SpaceAdmin sem limite (decisão do usuário, 2026-12-04). Vale só para usuários novos; o hml fica sem cota. Detalhes na análise, seção "Cota padrão".
+A prd monta `overlays/prd/proxy.yaml` em `/etc/opencloud/proxy.yaml` com `role_quotas`: `opencloudUser` 5 GiB, `opencloudGuest` 1 GiB, Admin e SpaceAdmin sem limite (decisão do usuário, 2026-12-04). Vale só para usuários novos; o hml fica sem cota. Confirmado na prd em 2026-12-04: o primeiro `opencloudUser` novo recebeu 5 GiB. Detalhes na análise, seção "Cota padrão".
 
 ### Keycloak de dentro do cluster
 

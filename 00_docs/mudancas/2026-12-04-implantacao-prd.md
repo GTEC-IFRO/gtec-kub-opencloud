@@ -27,7 +27,7 @@
 | Keycloak de dentro do pod (certificado) | *confirmado* e tratado | No cluster, `keycloak.gtec.ifro.edu.br` resolve para 10.100.20.21, que serve certificado autoassinado (`CN=keycloak.gtec.ifro.edu.br`, até 2029-10-15, SHA-256 `8F:F7:…:C8:A4`). Ele está em `overlays/prd/certs/keycloak-prd.crt`. Mesmo cenário do hml, onde a correção funcionou. |
 | Indisponibilidade de outros serviços (Keycloak de produção) | *não verificado* | O realm `gtec` de produção é compartilhado. Crie só objetos novos; não altere o scope `roles` padrão nem as roles padrão do realm. Exporte o realm antes. |
 | Audience (`PROXY_OIDC_AUDIENCES`) | *confirmado* no hml | Passo 0 executado em 2026-12-04: mapper Audience no hml, variável aplicada e login no web ok (desktop não testado). Na prd, se o mapper faltar, ninguém entra: confira o `aud` no *Evaluate* antes do teste. |
-| Cota por role | *não verificado* | Documentada e lida no código da v9.1.1; não testada no hml (decisão de não usar cota lá). Conferir com o primeiro usuário novo da prd. |
+| Cota por role | *confirmado* | Conferida na prd com o primeiro usuário novo `opencloudUser` (5 GiB). |
 | Capacidade do kub-30 | *confirmado* | `kubectl describe nodes` em 2026-12-04: requests entre 6% e 77% de CPU por nó. O pod pede 500m e 2Gi. |
 | Capacidade do s3-03 (NAS) | *não verificado* | Espaço livre do NAS não consultado. Guarda também os backups do Velero e do CNPG (risco aceito em 2026-12-03). |
 | Versão | n/a | Implantação nova; 9.1.1 Production (2026-11-17), a mesma validada no hml. |
@@ -87,4 +87,23 @@ Serviço novo: não precisa de janela. A publicação do passo 7 é o momento de
 
 ## Resultado
 
-(preencher após a execução)
+Executado em 2026-12-04, com sucesso. Passo 0 (audience no hml) e passos 1 a 7 concluídos.
+
+Verificação interna (06:20–06:40 UTC):
+- 10 objetos criados; pod `1/1 Running`; PVC de 20Gi `Bound`;
+- `keycloak-prd.crt` e `rustfs.crt` montados; `proxy.yaml` com `role_quotas` montado;
+- descoberta OIDC pelo proxy com HTTP 200, sem `x509` (o certificado do Keycloak de prd no overlay resolveu o mesmo problema do hml);
+- link público sem senha obrigatória (`enforced: false`); log sem erros.
+
+Teste de fora (`https://cloud.gtec.ifro.edu.br`, a partir de 06:40 UTC):
+- certificado público Let's Encrypt (`CN=cloud.gtec.ifro.edu.br`), emitido pelo NetBird;
+- portas 9200 e 9205 fechadas; `/metrics`, `/debug/pprof/` e `/config` devolvem a página padrão do web (8850 bytes, igual a um caminho inexistente), não o debug;
+- login de usuário do grupo: ok;
+- usuário fora dos grupos: viu "Não autenticado" e não foi provisionado (na prd o log mostrou `401`, não o `no roles in user claims` do hml);
+- upload de 228,7 MiB por TUS: ok; o PVC ficou com 3,5 MB, então o conteúdo está no bucket `opencloud-prd`;
+- nenhum 5xx; pod sem reinícios.
+- **cota padrão:** o primeiro usuário novo só com `opencloudUser` recebeu espaço pessoal com `user.oc.quota` = 5368709120 (5 GiB), visível no web; o admin ficou sem cota, como previsto.
+
+Pendências:
+- `could not get group: itemNotFound` no serviço `graph` (8 vezes): causa não investigada; não aparece para o usuário.
+- Cliente desktop e apps móveis não testados na prd.
