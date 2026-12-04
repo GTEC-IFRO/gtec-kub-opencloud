@@ -34,6 +34,9 @@ data:
   IDM_CREATE_DEMO_USERS: "false"
   PROXY_OIDC_REWRITE_WELLKNOWN: "true"
   PROXY_OIDC_ACCESS_TOKEN_VERIFY_METHOD: "jwt"
+  # Só aceita access tokens com aud "opencloud" (exige o mapper Audience no scope opencloud-roles do
+  # Keycloak de cada ambiente; sem ele, ninguém entra). Recomendado pela doc em produção.
+  PROXY_OIDC_AUDIENCES: "opencloud"
   PROXY_USER_OIDC_CLAIM: "sub"
   PROXY_USER_CS3_CLAIM: "username"
   PROXY_AUTOPROVISION_ACCOUNTS: "true"

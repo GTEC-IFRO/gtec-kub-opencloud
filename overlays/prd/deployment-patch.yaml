@@ -1,0 +1,19 @@
+# prd: monta o proxy.yaml (cota por role) dentro do emptyDir de /etc/opencloud.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opencloud
+spec:
+  template:
+    spec:
+      containers:
+        - name: opencloud
+          volumeMounts:
+            - name: proxy-config
+              mountPath: /etc/opencloud/proxy.yaml
+              subPath: proxy.yaml
+              readOnly: true
+      volumes:
+        - name: proxy-config
+          configMap:
+            name: opencloud-proxy-config

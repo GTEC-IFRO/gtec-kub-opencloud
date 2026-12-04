@@ -75,4 +75,12 @@ Não precisa de janela: é um serviço novo, só pela VPN. Quem acompanha é o u
 
 ## Resultado
 
-(preencher após a execução)
+Executado em 2026-12-04, com sucesso. Desvios do plano:
+
+- **Keycloak de dentro do pod:** `keycloak-hml` resolve no cluster para o VIP do kub-20 (10.100.20.21), que serve certificado da GTEC Internal Root CA. A descoberta OIDC falhou com `x509: certificate signed by unknown authority`; a CA foi somada ao `opencloud-ca-extra` no overlay hml (commit `c62c0fd`).
+- **Nome:** o hml ficou em `cloud.hml.gtec.ifro.edu.br` (nome publicado no NetBird).
+- **Login recusado** com `role claim does not yield an OpenCloud role: no roles in user claims` até a revisão do Keycloak (mapper e atribuição das roles aos grupos).
+- **Link público** exigia senha: o padrão da v9.1.1 é exigir. Corrigido com `OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD=false` (commit `932201c`).
+- **Secret:** criado só no cluster, sem Vault.
+
+Verificação: login de usuário do grupo ok; usuário fora do grupo recusado; upload de 228 MiB no S3 (objeto conferido no console do RustFS; o painel do bucket mostrou valor parcial no início); lixeira ok; link público sem senha ok; `rollout restart` com os metadados preservados (107/107); log sem erros. Cliente desktop e versões não testados.

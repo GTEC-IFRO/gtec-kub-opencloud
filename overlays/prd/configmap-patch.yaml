@@ -6,7 +6,7 @@ kind: ConfigMap
 metadata:
   name: opencloud-config
 data:
-  OC_URL: "https://opencloud.gtec.ifro.edu.br"
+  OC_URL: "https://cloud.gtec.ifro.edu.br"
   OC_OIDC_ISSUER: "https://keycloak.gtec.ifro.edu.br/realms/gtec"
   IDP_DOMAIN: "keycloak.gtec.ifro.edu.br"
   WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: "https://keycloak.gtec.ifro.edu.br/realms/gtec/account"

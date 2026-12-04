@@ -28,3 +28,17 @@ labels:
 patches:
   - path: configmap-patch.yaml
   - path: pvc-patch.yaml
+  - path: deployment-patch.yaml
+
+configMapGenerator:
+  # Dentro do cluster, keycloak.gtec.ifro.edu.br resolve para o VIP do kub-20 (10.100.20.21), que
+  # serve um certificado autoassinado (CN=keycloak.gtec.ifro.edu.br, válido até 2029-10-15, SHA-256
+  # 8F:F7:E8:…:C8:A4; lido em 2026-12-04). Só o certificado público, somado ao do RustFS.
+  - name: opencloud-ca-extra
+    behavior: merge
+    files:
+      - keycloak-prd.crt=certs/keycloak-prd.crt
+  # Cota padrão por role (proxy.yaml).
+  - name: opencloud-proxy-config
+    files:
+      - proxy.yaml

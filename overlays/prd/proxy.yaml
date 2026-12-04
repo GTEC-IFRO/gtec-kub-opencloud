@@ -1,0 +1,7 @@
+# Configuração do proxy lida de /etc/opencloud/proxy.yaml (as variáveis de ambiente valem por cima).
+# Cota padrão do espaço pessoal por role, em bytes (decisão do usuário, 2026-12-04). Vale só para
+# o espaço criado no primeiro login: usuários existentes não mudam. Admin e SpaceAdmin sem limite.
+# Fonte: docs.opencloud.eu, admin/configuration/storage/set-default-quota.md (IDs fixos das roles).
+role_quotas:
+  "d7beeea8-8ff4-406b-8fb6-ab2dd81e6b11": 5368709120   # opencloudUser: 5 GiB
+  "38071a68-456a-4553-846a-fa67bf5596cc": 1073741824   # opencloudGuest: 1 GiB

@@ -16,7 +16,7 @@ Manifestos Kustomize do [OpenCloud](https://opencloud.eu/en/opencloud-community)
 | | hml | prd |
 |---|---|---|
 | Namespace | `opencloud-hml` | `opencloud-prd` |
-| URL | `https://cloud.hml.gtec.ifro.edu.br` (só VPN) | `https://opencloud.gtec.ifro.edu.br` (internet) |
+| URL | `https://cloud.hml.gtec.ifro.edu.br` (só VPN) | `https://cloud.gtec.ifro.edu.br` (internet) |
 | Keycloak (realm `gtec`) | `keycloak-hml.gtec.ifro.edu.br` | `keycloak.gtec.ifro.edu.br` |
 | Bucket (RustFS s3-03) | `opencloud-hml` | `opencloud-prd` |
 | PVC de metadados | 10Gi `proxmox-ceph-hdd15k-retain` | 20Gi `proxmox-ceph-hdd15k-retain` |
@@ -51,7 +51,7 @@ internet ──TLS──► NetBird ──HTTPS──► ingress-nginx (10.100.3
 | TLS no Ingress | O Secret `opencloud-<amb>-tls` não existe | É o mesmo padrão do metabase: o kub-30 não tem cert-manager, o ingress-nginx serve o certificado padrão e o TLS público termina no NetBird. |
 | Pod Security | `restricted` (os vizinhos usam `baseline`) | A imagem roda como 1000:1000 e aceita o perfil mais rígido. |
 | Raiz do container | `readOnlyRootFilesystem: true` | Não é documentado para o servidor completo; **confirmar no hml**. Se aparecer "read-only file system" no log, acrescente um `emptyDir` para o caminho citado. |
-| `trivy` KSV-0109 | Falso positivo | O ConfigMap tem a chave `PROXY_OIDC_ACCESS_TOKEN_VERIFY_METHOD` (valor `jwt`); o nome contém "TOKEN", mas não é segredo. |
+| `trivy` KSV-0109 | Falso positivo | O ConfigMap tem as chaves `PROXY_OIDC_ACCESS_TOKEN_VERIFY_METHOD` (valor `jwt`) e `OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD` (valor `false`); os nomes contêm "TOKEN" e "PASSWORD", mas não são segredos. |
 
 ## Superfícies
 
@@ -75,7 +75,7 @@ Quem executa é o usuário. São alterações em serviços compartilhados (níve
 2. **Keycloak** (realm `gtec` no Keycloak do ambiente):
    1. Crie as realm roles `opencloudAdmin`, `opencloudSpaceAdmin`, `opencloudUser` e `opencloudGuest`. Nenhuma delas vai nas roles padrão do realm.
    2. Crie os grupos (nomes sugeridos `opencloud-usuarios` e `opencloud-admins`, a confirmar). Mapeie os grupos para as roles: usuários para `opencloudUser`, administradores para `opencloudAdmin`. **Quem não tiver role não entra.**
-   3. Crie o client scope `opencloud-roles` com o mapper "User Realm Role", claim `roles`, multivalorado e incluído no ID token, no access token e no userinfo. Um scope próprio evita mexer no scope `roles` padrão, que é compartilhado pelas outras aplicações do realm.
+   3. Crie o client scope `opencloud-roles` com o mapper "User Realm Role", claim `roles`, multivalorado e incluído no ID token, no access token e no userinfo. Um scope próprio evita mexer no scope `roles` padrão, que é compartilhado pelas outras aplicações do realm. No mesmo scope, acrescente um mapper **Audience** com *Included Custom Audience* `opencloud` e *Add to access token* ligado: o proxy só aceita tokens com esse `aud` (`PROXY_OIDC_AUDIENCES`).
    4. Crie os clientes, todos **públicos**, com Standard Flow, PKCE S256 e **Direct Access Grants desligado**. Todos recebem os default scopes `basic` (no Keycloak 25 ou mais novo é ele que traz o claim `sub`; sem ele o autoprovisionamento quebra), `web-origins`, `profile`, `email` e `opencloud-roles`:
 
       | Client ID | Redirect URIs | Web origins | Scope opcional |
@@ -87,7 +87,7 @@ Quem executa é o usuário. São alterações em serviços compartilhados (níve
 
       Os IDs dos clientes nativos são fixos nos aplicativos e não podem ser renomeados. A fonte é `opencloud-compose` (branch `stable-9.1`), em `config/keycloak/clients/`.
 3. **DNS e NetBird:**
-   - prd: `opencloud.gtec.ifro.edu.br`, publicado no proxy reverso do NetBird apontando para o ingress (10.100.30.21) com HTTPS, como o metabase, e com *Preserve Full Path*.
+   - prd: `cloud.gtec.ifro.edu.br`, publicado no proxy reverso do NetBird apontando para o ingress (10.100.30.21) com HTTPS, como o metabase, e com *Preserve Full Path*.
    - hml: `cloud.hml.gtec.ifro.edu.br`, com NetBird-Only Access.
 
 ## Implantação
@@ -136,24 +136,29 @@ Teste funcional pela VPN:
 
 ### Pendências a validar no hml
 
-- **`PROXY_OIDC_AUDIENCES`** (recomendada pela documentação em produção) não está definida. Hoje só entra quem tem uma role `opencloud*`, e o claim `roles` só existe nos clientes com o scope `opencloud-roles`. Para endurecer, confira no hml o `aud` dos tokens (mapper de audience nos clientes, se preciso) e defina a variável antes da prd.
+- **`PROXY_OIDC_AUDIENCES=opencloud`** (base, 2026-12-04): exige o mapper Audience no scope `opencloud-roles`. Validado no hml em 2026-12-04 (login no web com o mapper Audience); cliente desktop não testado.
 - O PVC montado em `/var/lib/opencloud` esconde o diretório vazio `web/assets/apps` da imagem. O web usa os assets embutidos, então um aviso sobre esse caminho no log é esperado.
 - O sistema de arquivos raiz somente leitura (`readOnlyRootFilesystem`), ver Exceções.
 - **Vulnerabilidades da imagem** (`trivy image`, 2026-12-03, HIGH e CRITICAL com correção): 15 HIGH e nenhuma CRITICAL.
   - Pacotes Alpine: busybox, openssl (libcrypto3/libssl3, QUIC) e libxml2 (7 CVEs).
   - Go stdlib 1.26.9 (`crypto/x509`).
 
-  Não há versão Production mais nova que a 9.1.1. Para o hml, a imagem fica como está. Antes da prd, refaça o scan e escolha: esperar a próxima 9.1.x, derivar a imagem com `apk upgrade` (exige pipeline e scan próprios) ou aceitar o risco registrado aqui.
+  **Risco aceito para a prd** (decisão do usuário, 2026-12-04): o scan refeito nesse dia deu o mesmo resultado (15 HIGH, 0 CRITICAL) e não havia 9.1.x mais nova. A 9.1.1 sobe como está; refaça o `trivy image` a cada 9.1.x nova do canal Production e promova a versão pelo hml.
+
+### Cota padrão (só prd)
+
+A prd monta `overlays/prd/proxy.yaml` em `/etc/opencloud/proxy.yaml` com `role_quotas`: `opencloudUser` 5 GiB, `opencloudGuest` 1 GiB, Admin e SpaceAdmin sem limite (decisão do usuário, 2026-12-04). Vale só para usuários novos; o hml fica sem cota. Detalhes na análise, seção "Cota padrão".
 
 ### Keycloak de dentro do cluster
 
-O issuer é o nome público, que resolve para o NetBird (200.129.130.235) e pode falhar de dentro da rede por NAT hairpin (fato `netbird-publicacao-dados-hairpin`). Se a descoberta OIDC falhar no hml, a alternativa é um `hostAliases` no Deployment levando o nome do Keycloak ao VIP do ingress do kub-20 (10.100.20.21), que já está liberado na NetworkPolicy.
+O DNS interno resolve os dois Keycloaks para o VIP do ingress do kub-20 (10.100.20.21), que já está liberado na NetworkPolicy. O VIP serve certificados que não estão no trust store da imagem, então cada overlay soma o seu ao ConfigMap `opencloud-ca-extra` (`behavior: merge`), lido por `SSL_CERT_DIR`:
 
-Nesse caso, o certificado servido pelo VIP é diferente do público:
-- prd: autoassinado `CN=keycloak.gtec.ifro.edu.br`;
-- hml: emitido pela GTEC Internal Root CA.
+| Ambiente | Certificado servido pelo VIP | Arquivo no overlay |
+|---|---|---|
+| hml | emitido pela GTEC Internal Root CA (válida até 2036) | `overlays/hml/certs/gtec-internal-root-ca.crt` |
+| prd | autoassinado `CN=keycloak.gtec.ifro.edu.br` (válido até 2029-10-15) | `overlays/prd/certs/keycloak-prd.crt` |
 
-Ele precisa entrar em `base/certs/`, ao lado do `rustfs.crt`. Isso não está ativo: só ative se o teste falhar.
+Sem eles, a descoberta OIDC falha com `x509: certificate signed by unknown authority` (confirmado no hml em 2026-12-04). **Quando o certificado autoassinado do Keycloak de prd for trocado, troque também o arquivo do overlay**, senão o login para.
 
 ## Backup e restauração
 
