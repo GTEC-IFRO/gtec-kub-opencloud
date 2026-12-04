@@ -2,16 +2,18 @@
 # Cria o Secret `opencloud-secret` no namespace opencloud-<amb> (kub-30-gtec-public) sem que
 # nenhum valor apareça na tela, no histórico do shell, na lista de processos ou no Git.
 #
-# Fonte dos valores: o Vault (KV v2), no caminho passado em VAULT_KV_PATH.
-# - Se o caminho já existe: lê os valores de lá (reinstalação ou recuperação de desastre).
-# - Se não existe: gera as senhas internas (openssl rand), pede as chaves do bucket S3 sem eco,
-#   grava tudo no Vault e só então cria o Secret.
+# Sem VAULT_KV_PATH (padrão do projeto, decisão do usuário em 2026-12-04): gera as senhas
+# internas (openssl rand), pede as chaves do bucket S3 sem eco e cria o Secret. O Secret no
+# cluster é a única cópia; o Velero o inclui no backup do namespace.
+# Com VAULT_KV_PATH (opcional), o Vault (KV v2) vira a fonte:
+# - se o caminho já existe: lê os valores de lá (reinstalação ou recuperação de desastre);
+# - se não existe: gera os valores, grava no Vault e só então cria o Secret.
 # As senhas internas precisam ser as mesmas por toda a vida do ambiente: o LDAP embutido (idm)
-# e os tokens já emitidos dependem delas. Por isso o Vault é gravado antes do Secret.
+# e os tokens já emitidos dependem delas. Não apague o Secret sem ter cópia dos valores.
 #
 # Uso (no ambiente de comandos de projeto; no macbook: orb -m ubuntu ...):
-#   VAULT_ADDR=... vault login ...                       # sessão do Vault já aberta
-#   VAULT_KV_PATH=<montagem>/<caminho> bash scripts/criar-secret.sh hml
+#   bash scripts/criar-secret.sh hml
+#   VAULT_KV_PATH=<montagem>/<caminho> bash scripts/criar-secret.sh hml   # com sessão do Vault aberta
 #
 # Pré-requisitos: o namespace existe (kubectl apply -f overlays/<amb>/namespace.yaml) e o
 # bucket opencloud-<amb> com a sua chave de acesso já foi criado no RustFS s3-03 (README).
@@ -19,8 +21,8 @@
 set -euo pipefail
 
 AMB="${1:-}"
-[[ "$AMB" == "hml" || "$AMB" == "prd" ]] || { echo "Uso: VAULT_KV_PATH=... bash $0 <hml|prd>" >&2; exit 2; }
-: "${VAULT_KV_PATH:?defina VAULT_KV_PATH (caminho KV do Vault para este ambiente)}"
+[[ "$AMB" == "hml" || "$AMB" == "prd" ]] || { echo "Uso: [VAULT_KV_PATH=...] bash $0 <hml|prd>" >&2; exit 2; }
+VAULT_KV_PATH="${VAULT_KV_PATH:-}"
 
 K30="${K30:-$HOME/.kube/kub-30-gtec-public.yaml}"
 NS="opencloud-$AMB"
@@ -35,7 +37,9 @@ S3=(STORAGE_USERS_DECOMPOSEDS3_ACCESS_KEY STORAGE_USERS_DECOMPOSEDS3_SECRET_KEY)
 
 k30() { kubectl --kubeconfig "$K30" "$@"; }
 
-command -v vault >/dev/null || { echo "vault não encontrado neste ambiente." >&2; exit 1; }
+if [ -n "$VAULT_KV_PATH" ]; then
+  command -v vault >/dev/null || { echo "vault não encontrado neste ambiente." >&2; exit 1; }
+fi
 k30 get ns "$NS" >/dev/null || { echo "Namespace $NS não existe: aplique overlays/$AMB/namespace.yaml antes." >&2; exit 1; }
 if k30 get secret "$SECRET" -n "$NS" >/dev/null 2>&1; then
   echo "Secret $SECRET já existe em $NS: nada foi alterado." >&2; exit 1
@@ -47,7 +51,9 @@ umask 077
 # Só "caminho inexistente" leva a gerar valores novos. Qualquer outra falha (token expirado, rede,
 # política sem leitura) aborta: gerar e gravar por cima numa recuperação invalidaria tokens e links.
 # A mensagem de erro do vault não contém valores de segredo.
-if vault kv get -format=json "$VAULT_KV_PATH" > "$TMP/vault.json" 2> "$TMP/vault.err"; then
+if [ -z "$VAULT_KV_PATH" ]; then
+  EXISTE=nao
+elif vault kv get -format=json "$VAULT_KV_PATH" > "$TMP/vault.json" 2> "$TMP/vault.err"; then
   EXISTE=sim
 elif grep -q "No value found" "$TMP/vault.err"; then
   EXISTE=nao
@@ -67,7 +73,7 @@ with open(sys.argv[2], "w") as f:
         f.write(f"{k}={v}\n")
 PY
 else
-  echo "$VAULT_KV_PATH não existe no Vault: gerando valores novos."
+  echo "Gerando valores novos${VAULT_KV_PATH:+ ($VAULT_KV_PATH não existe no Vault)}."
   read -rsp "Access key do bucket opencloud-$AMB (RustFS s3-03): " S3_ACCESS; echo
   read -rsp "Secret key do bucket: " S3_SECRET; echo
   [ -n "$S3_ACCESS" ] && [ -n "$S3_SECRET" ] || { echo "Valor vazio: nada foi criado." >&2; exit 1; }
@@ -77,6 +83,9 @@ else
     echo "STORAGE_USERS_DECOMPOSEDS3_SECRET_KEY=$S3_SECRET"
   } > "$TMP/env"
   unset S3_ACCESS S3_SECRET
+fi
+
+if [ "$EXISTE" = nao ] && [ -n "$VAULT_KV_PATH" ]; then
   # Grava no Vault a partir de arquivo JSON (valores fora da linha de comando).
   python3 - "$TMP/env" "$TMP/put.json" <<'PY'
 import json, sys

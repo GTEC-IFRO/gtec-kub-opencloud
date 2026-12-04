@@ -2,7 +2,7 @@
 # reverso do NetBird, que termina o TLS público. Mesmo padrão do metabase (dados.gtec): o
 # Secret opencloud-hml-tls não existe (o kub-30 não tem cert-manager) e o ingress-nginx serve o
 # certificado padrão dele para o NetBird.
-# DNS interno (Technitium), se necessário: cloud-hml.gtec.ifro.edu.br -> 10.100.30.21.
+# DNS interno (Technitium), se necessário: cloud.hml.gtec.ifro.edu.br -> 10.100.30.21.
 #
 # Anotações conforme docs.opencloud.eu (docker-external-proxy): sem buffering (essencial para
 # SSE e uploads TUS) e timeouts de 1 h. proxy-body-size: blocos TUS são de 10 MB, mas clientes
@@ -24,7 +24,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: cloud-hml.gtec.ifro.edu.br
+    - host: cloud.hml.gtec.ifro.edu.br
       http:
         paths:
           - path: /
@@ -36,5 +36,5 @@ spec:
                   name: http
   tls:
     - hosts:
-        - cloud-hml.gtec.ifro.edu.br
+        - cloud.hml.gtec.ifro.edu.br
       secretName: opencloud-hml-tls

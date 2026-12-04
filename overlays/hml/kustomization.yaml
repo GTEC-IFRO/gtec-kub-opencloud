@@ -28,3 +28,13 @@ labels:
 patches:
   - path: configmap-patch.yaml
   - path: deployment-patch.yaml
+
+# Dentro do cluster, keycloak-hml.gtec.ifro.edu.br resolve para o VIP do kub-20 (10.100.20.21),
+# que serve um certificado da GTEC Internal Root CA (validado em 2026-12-04: x509 no proxy sem ela).
+# Só o certificado público da raiz (mesmo de gtec-kub-openwebui/base/gtec-ca.crt, SHA-256
+# B3:8F:DB:…:0A:3A, válido até 2036), somado ao do RustFS no diretório de SSL_CERT_DIR.
+configMapGenerator:
+  - name: opencloud-ca-extra
+    behavior: merge
+    files:
+      - gtec-internal-root-ca.crt=certs/gtec-internal-root-ca.crt

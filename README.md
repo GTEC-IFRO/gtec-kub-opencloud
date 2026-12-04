@@ -16,7 +16,7 @@ Manifestos Kustomize do [OpenCloud](https://opencloud.eu/en/opencloud-community)
 | | hml | prd |
 |---|---|---|
 | Namespace | `opencloud-hml` | `opencloud-prd` |
-| URL | `https://cloud-hml.gtec.ifro.edu.br` (só VPN) | `https://opencloud.gtec.ifro.edu.br` (internet) |
+| URL | `https://cloud.hml.gtec.ifro.edu.br` (só VPN) | `https://opencloud.gtec.ifro.edu.br` (internet) |
 | Keycloak (realm `gtec`) | `keycloak-hml.gtec.ifro.edu.br` | `keycloak.gtec.ifro.edu.br` |
 | Bucket (RustFS s3-03) | `opencloud-hml` | `opencloud-prd` |
 | PVC de metadados | 10Gi `proxmox-ceph-hdd15k-retain` | 20Gi `proxmox-ceph-hdd15k-retain` |
@@ -71,7 +71,7 @@ O teste de fora, depois de publicar, está no registro de mudança.
 
 Quem executa é o usuário. São alterações em serviços compartilhados (nível 2), e cada uma está detalhada no registro de mudança.
 
-1. **RustFS s3-03:** criar o bucket `opencloud-<amb>` e uma conta de serviço com política restrita a esse bucket (regras R5 e R7 do `gtec-kub-rustfs`). As chaves vão para o Vault.
+1. **RustFS s3-03:** criar o bucket `opencloud-<amb>` e uma conta de serviço com política restrita a esse bucket (regras R5 e R7 do `gtec-kub-rustfs`). As chaves são digitadas no `criar-secret.sh` e ficam só no Secret do cluster.
 2. **Keycloak** (realm `gtec` no Keycloak do ambiente):
    1. Crie as realm roles `opencloudAdmin`, `opencloudSpaceAdmin`, `opencloudUser` e `opencloudGuest`. Nenhuma delas vai nas roles padrão do realm.
    2. Crie os grupos (nomes sugeridos `opencloud-usuarios` e `opencloud-admins`, a confirmar). Mapeie os grupos para as roles: usuários para `opencloudUser`, administradores para `opencloudAdmin`. **Quem não tiver role não entra.**
@@ -88,7 +88,7 @@ Quem executa é o usuário. São alterações em serviços compartilhados (níve
       Os IDs dos clientes nativos são fixos nos aplicativos e não podem ser renomeados. A fonte é `opencloud-compose` (branch `stable-9.1`), em `config/keycloak/clients/`.
 3. **DNS e NetBird:**
    - prd: `opencloud.gtec.ifro.edu.br`, publicado no proxy reverso do NetBird apontando para o ingress (10.100.30.21) com HTTPS, como o metabase, e com *Preserve Full Path*.
-   - hml: `cloud-hml.gtec.ifro.edu.br`, com NetBird-Only Access.
+   - hml: `cloud.hml.gtec.ifro.edu.br`, com NetBird-Only Access.
 
 ## Implantação
 
@@ -98,15 +98,15 @@ Use o ambiente de comandos de projeto; no macbook, prefixe com `orb -m ubuntu`. 
 export KUBECONFIG=/home/jhordano/.kube/kub-30-gtec-public.yaml
 bash scripts/verificar-manifestos.sh                          # render + padrões + trivy
 kubectl apply -f overlays/hml/namespace.yaml                  # namespace com PSA restricted
-VAULT_KV_PATH=<caminho-kv>/opencloud/hml bash scripts/criar-secret.sh hml
+bash scripts/criar-secret.sh hml                             # pede as chaves do S3 sem eco
 kubectl diff -k overlays/hml                                  # conferir antes
 kubectl apply -k overlays/hml
 kubectl -n opencloud-hml rollout status deploy/opencloud --timeout=10m
 ```
 
 `scripts/criar-secret.sh` funciona assim:
-- Se o caminho do Vault já existe, lê os valores de lá.
-- Se não existe, gera as senhas internas, pede as chaves do bucket sem eco e grava no Vault antes de criar o Secret.
+- Padrão do projeto (decisão do usuário, 2026-12-04): sem Vault. Gera as senhas internas, pede as chaves do bucket sem eco e cria o Secret, que é a única cópia dos valores.
+- Opcional, com `VAULT_KV_PATH`: lê os valores do Vault se o caminho existir; senão, gera e grava no Vault antes de criar o Secret.
 - Não sobrescreve um Secret existente.
 
 ## Validação
@@ -121,7 +121,7 @@ $P nslookup keycloak-hml.gtec.ifro.edu.br                 # anote o IP: está na
 $P wget -S --no-check-certificate -T 10 -O /dev/null https://s3-03.local.gtec.ifro.edu.br/ 2>&1 | head -3
 $P wget -q -T 10 -O - https://keycloak-hml.gtec.ifro.edu.br/realms/gtec/.well-known/openid-configuration | head -c 120; echo
 kubectl -n opencloud-hml logs deploy/opencloud | grep -iE 'error|fatal|read-only|x509|certificate' | head
-curl -sk --resolve cloud-hml.gtec.ifro.edu.br:443:10.100.30.21 https://cloud-hml.gtec.ifro.edu.br/status.php
+curl -sk --resolve cloud.hml.gtec.ifro.edu.br:443:10.100.30.21 https://cloud.hml.gtec.ifro.edu.br/status.php
 ```
 
 O `wget` do busybox da imagem serve para testar o alcance. Ele não usa o certificado extra que o processo Go recebe por `SSL_CERT_DIR`. A cadeia TLS do S3 é confirmada pelo teste funcional (upload grande, download, versões, lixeira) e pela ausência de `x509` no log.
@@ -166,7 +166,7 @@ Ele precisa entrar em `base/certs/`, ao lado do `rustfs.crt`. Isso não está at
   4. suba de novo.
 
   Metadados e blobs de datas diferentes deixam arquivos órfãos ou faltando.
-- **Segredos:** estão no Vault (`VAULT_KV_PATH`). Os UUIDs estão no Git, no `configmap-patch.yaml` de cada overlay. **Não troque os UUIDs depois da primeira subida.**
+- **Segredos:** ficam só no Secret `opencloud-secret`, que o Velero inclui no backup do namespace. Perder o Secret sem backup obriga a recriar as senhas internas, o que invalida o LDAP embutido e os tokens já emitidos. Os UUIDs estão no Git, no `configmap-patch.yaml` de cada overlay. **Não troque os UUIDs depois da primeira subida.**
 
 ## Rollback
 
