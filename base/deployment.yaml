@@ -1,0 +1,148 @@
+# OpenCloud em binário único (`opencloud server`): proxy, web, graph, idm, NATS, storage e busca
+# no mesmo processo.
+#
+# Exceção justificada ao padrão HPA 2-10: replicas: 1, strategy: Recreate, sem HPA.
+# - O PVC de metadados é RWO (o kub-30 não tem StorageClass RWX). Escalar storage-users exige RWX.
+# - NATS JetStream, LDAP (idm) e índice de busca (bleve) são locais e aceitam um único escritor.
+#   O serviço de busca não escala (docs.opencloud.eu, search).
+# - Recreate garante que dois pods nunca abram o mesmo volume.
+#
+# terminationGracePeriodSeconds: 60. O processo trata SIGTERM, com prazo interno de 20 s por
+# serviço e 25 s para o grupo, e um SIGKILL pode deixar metadados do decomposedfs inconsistentes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opencloud
+  labels:
+    app.kubernetes.io/component: server
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opencloud
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opencloud
+        app.kubernetes.io/component: server
+    spec:
+      serviceAccountName: opencloud
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        # Usuário da imagem oficial (Dockerfile.multiarch da v9.1.1: opencloud-user 1000:1000).
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: opencloud
+          image: opencloudeu/opencloud
+          imagePullPolicy: IfNotPresent
+          args: ["server"]
+          ports:
+            - name: http
+              containerPort: 9200
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: opencloud-config
+            - secretRef:
+                name: opencloud-secret
+          env:
+            # Sem opencloud.yaml, as senhas de bind no idm são repetidas a partir das senhas das contas
+            # de serviço, uma por cliente LDAP. Não use OC_LDAP_BIND_PASSWORD: ela aplica um só valor a todos.
+            - name: GRAPH_LDAP_BIND_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opencloud-secret
+                  key: IDM_SVC_PASSWORD
+            - name: USERS_LDAP_BIND_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opencloud-secret
+                  key: IDM_REVASVC_PASSWORD
+            - name: GROUPS_LDAP_BIND_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opencloud-secret
+                  key: IDM_REVASVC_PASSWORD
+            - name: AUTH_BASIC_LDAP_BIND_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opencloud-secret
+                  key: IDM_REVASVC_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            # Raiz somente leitura: não é documentado para o servidor completo (o compose usa no
+            # container de thumbnails, com /tmp em tmpfs). Graváveis: /var/lib/opencloud (PVC),
+            # /tmp e /etc/opencloud (emptyDir; sem opencloud.yaml, nada persiste ali).
+            # Se o hml falhar com "read-only file system", veja o caminho no log e acrescente um emptyDir.
+            readOnlyRootFilesystem: true
+          # Sondas por exec: `opencloud proxy health` consulta /healthz na porta de debug, que só
+          # escuta no loopback (127.0.0.1:9205). Uma sonda httpGet do kubelet nessa porta falharia.
+          startupProbe:
+            exec:
+              command: ["opencloud", "proxy", "health"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["opencloud", "proxy", "health"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["opencloud", "proxy", "health"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              cpu: "2"
+              memory: 6Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/opencloud
+            - name: csp
+              mountPath: /etc/opencloud-csp
+              readOnly: true
+            - name: ca-extra
+              mountPath: /etc/ssl/gtec
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: config
+              mountPath: /etc/opencloud
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 2Gi
+        - name: config
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: data
+          persistentVolumeClaim:
+            claimName: opencloud-data
+        - name: csp
+          configMap:
+            name: opencloud-csp
+        - name: ca-extra
+          configMap:
+            name: opencloud-ca-extra

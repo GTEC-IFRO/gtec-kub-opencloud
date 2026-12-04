@@ -1,0 +1,17 @@
+# hml: recursos menores que os da base (base = prd).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opencloud
+spec:
+  template:
+    spec:
+      containers:
+        - name: opencloud
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 3Gi

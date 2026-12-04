@@ -1,0 +1,17 @@
+# Só a porta do proxy (9200). Debug, métricas e NATS ficam no loopback do pod, fora de qualquer Service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: opencloud
+  labels:
+    app.kubernetes.io/component: server
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: opencloud
+    app.kubernetes.io/component: server
+  ports:
+    - name: http
+      port: 9200
+      targetPort: http
+      protocol: TCP

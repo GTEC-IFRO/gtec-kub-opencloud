@@ -1,0 +1,18 @@
+# Valores do ambiente prd.
+# Os UUIDs abaixo NÃO são segredo, mas precisam ser estáveis: trocar qualquer um depois da
+# primeira subida desliga usuários, espaços e o storage já gravados. Gerados em 2026-12-03 (uuidgen).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencloud-config
+data:
+  OC_URL: "https://opencloud.gtec.ifro.edu.br"
+  OC_OIDC_ISSUER: "https://keycloak.gtec.ifro.edu.br/realms/gtec"
+  IDP_DOMAIN: "keycloak.gtec.ifro.edu.br"
+  WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: "https://keycloak.gtec.ifro.edu.br/realms/gtec/account"
+  STORAGE_USERS_DECOMPOSEDS3_BUCKET: "opencloud-prd"
+  OC_SYSTEM_USER_ID: "44ee1932-4811-4c85-b8e6-2f60cc1a6242"
+  GRAPH_APPLICATION_ID: "27a72f66-c85b-4c93-9f03-e3d5c919763d"
+  STORAGE_USERS_MOUNT_ID: "ce3717b4-b7b4-44e6-8600-d8737ca031d8"
+  GATEWAY_STORAGE_USERS_MOUNT_ID: "ce3717b4-b7b4-44e6-8600-d8737ca031d8"
+  OC_SERVICE_ACCOUNT_ID: "0b9fd88b-e4ea-4814-8331-2ec402efd100"

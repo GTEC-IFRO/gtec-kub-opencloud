@@ -1,0 +1,18 @@
+# Metadados, configuração de sistema, LDAP embutido (idm), NATS JetStream e índice de busca.
+# O conteúdo dos arquivos vai para o S3; este volume guarda o resto e precisa de consistência
+# read-after-write (bloco Ceph via CSI do Proxmox atende).
+# RWO: por isso 1 réplica (exceção ao HPA 2-10, ver README). Classe -retain: apagar o PVC não apaga o disco.
+# Tamanho de hml aqui; o overlay prd aumenta. A classe permite expansão (allowVolumeExpansion: true).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opencloud-data
+  labels:
+    app.kubernetes.io/component: server
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-ceph-hdd15k-retain
+  resources:
+    requests:
+      storage: 10Gi

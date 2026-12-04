@@ -1,0 +1,18 @@
+# Valores do ambiente hml.
+# Os UUIDs abaixo NÃO são segredo, mas precisam ser estáveis: trocar qualquer um depois da
+# primeira subida desliga usuários, espaços e o storage já gravados. Gerados em 2026-12-03 (uuidgen).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencloud-config
+data:
+  OC_URL: "https://opencloud.hml.gtec.ifro.edu.br"
+  OC_OIDC_ISSUER: "https://keycloak-hml.gtec.ifro.edu.br/realms/gtec"
+  IDP_DOMAIN: "keycloak-hml.gtec.ifro.edu.br"
+  WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: "https://keycloak-hml.gtec.ifro.edu.br/realms/gtec/account"
+  STORAGE_USERS_DECOMPOSEDS3_BUCKET: "opencloud-hml"
+  OC_SYSTEM_USER_ID: "46cb13a7-8f5c-468e-b839-129280292920"
+  GRAPH_APPLICATION_ID: "1919b85f-e27a-45b0-af3f-087575904117"
+  STORAGE_USERS_MOUNT_ID: "309092d9-12d5-4efc-9139-7c31172ea9eb"
+  GATEWAY_STORAGE_USERS_MOUNT_ID: "309092d9-12d5-4efc-9139-7c31172ea9eb"
+  OC_SERVICE_ACCOUNT_ID: "0d2529b3-c701-4f02-ad08-e9b9f2630e10"

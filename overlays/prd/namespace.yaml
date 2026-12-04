@@ -1,0 +1,11 @@
+# Pod Security Admission "restricted": a imagem roda como 1000:1000, sem privilégios
+# (mais rígido que o baseline dos vizinhos no kub-30).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: opencloud-prd
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

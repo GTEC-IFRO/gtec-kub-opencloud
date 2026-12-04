@@ -1,0 +1,7 @@
+# Segredos e credenciais nunca vão para o Git
+.env
+.env.*
+*.secret
+*.key
+kubeconfig*
+tls/

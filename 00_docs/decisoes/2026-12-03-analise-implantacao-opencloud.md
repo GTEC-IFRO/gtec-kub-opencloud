@@ -53,7 +53,7 @@ A infraestrutura existente foi levantada nos repositórios vizinhos em `01-kub/`
 | Necessidade | O que existe | Onde está documentado |
 |---|---|---|
 | Objetos (S3) | RustFS 1.0.7 no kub-10, tiers s3-01 (Ceph HDD), s3-02 (Ceph SSD) e s3-03 (NFS). Os pods acessam pelo endpoint interno `s3-0N.local.gtec.ifro.edu.br` (regra R7, NAT hairpin). Cada app tem um bucket e uma chave, e a chave fica no Vault. | `gtec-kub-rustfs/README.md`, `gtec-kub-rustfs/00_restricoes/README.md` |
-| TLS do S3 | Certificado **autoassinado** por tier. A CA interna não emite mais, porque a chave foi perdida. A aplicação confia montando o bundle do destino (`SSL_CERT_FILE`, Go), como faz a evolutionapi. | `gtec-kub-evolutionapi/scripts/criar-ca-bundle-prd.sh` |
+| TLS do S3 | Certificado **autoassinado** por tier. A CA interna não emite mais, porque a chave foi perdida. A aplicação confia montando o certificado do destino num diretório extra (`SSL_CERT_DIR`, Go, que soma ao trust store do sistema; `SSL_CERT_FILE` o substituiria), como faz a evolutionapi com o seu bundle. | `gtec-kub-evolutionapi/scripts/criar-ca-bundle-prd.sh` |
 | Identidade | Keycloak, realm `gtec`: `keycloak.gtec.ifro.edu.br` (prd) e `keycloak-hml.gtec.ifro.edu.br` (hml). | `gtec-kub-keycloak/`, `gtec-kub-openwebui/README.md` (procedimento de cliente) |
 | Entrada | `rke2-ingress-nginx` no VIP 10.100.30.21. Publicação pela internet via NetBird. | `00-iac/gtec-kub-nn/manifests/ingress-vip/` |
 | Segredos | `kubectl create secret` com os valores vindos do Vault. Não há External Secrets. | `gtec-kub-apps/docs/secrets-management.md` |
@@ -62,7 +62,7 @@ A infraestrutura existente foi levantada nos repositórios vizinhos em `01-kub/`
 
 ## Riscos
 
-1. **Backup (bloqueia a produção).** O RustFS ainda **não tem backup externo**: ele está previsto para as fases 2 e 3 do desenho do RustFS. Para um backup consistente do OpenCloud é preciso parar a instância ou tirar um snapshot, e o PVC de metadados e o bucket precisam ser salvos **juntos**. Sem isso, os arquivos dos usuários ficam sem cópia.
+1. **Backup** (em 2026-12-03 o usuário aceitou o risco: fica só o Velero; ver Decisões). O RustFS ainda **não tem backup externo**: ele está previsto para as fases 2 e 3 do desenho do RustFS. Para um backup consistente do OpenCloud é preciso parar a instância ou tirar um snapshot, e o PVC de metadados e o bucket precisam ser salvos **juntos**. Sem isso, os arquivos dos usuários ficam sem cópia.
 2. **Compatibilidade do RustFS com o `decomposeds3`.** Não está documentada: a doc cita MinIO, AWS e Hetzner. Validar no hml com upload multipart, versões, lixeira e arquivos grandes.
 3. **Bugs conhecidos** (issues abertas em `opencloud-eu/opencloud`):
    - #3989: o fluxo de eventos não reconecta depois de mais de 2 minutos sem NATS, e o pod continua Ready.
@@ -91,10 +91,22 @@ Collabora ou ONLYOFFICE (edição online via WOPI), SMTP para notificações, Cl
 | Ambientes `hml` e `prd`, namespaces `opencloud-hml` e `opencloud-prd` | **decidido** (usuário, 2026-12-03) |
 | Perfis da base `infra-redes` + `sec-kubernetes` | **decidido** (usuário, 2026-12-03) |
 | Sem banco no CNPG para o OpenCloud | constatação (não há o que decidir) |
-| Production 9.1.1 | proposta |
-| `decomposeds3` no RustFS + PVC RWO `proxmox-ceph-*` | proposta (tier do bucket, tamanho e classe do PVC a decidir) |
-| 1 réplica fixa, sem HPA (exceção ao padrão 2–10) | proposta |
-| Manifestos Kustomize próprios, modelo `gtec-kub-evolutionapi` | proposta |
-| Keycloak `gtec` com autoprovisionamento e `idm` embutido | proposta (restrição por grupo ou role a decidir) |
-| Superfícies publicadas pelo NetBird | a decidir |
-| Plano de backup (PVC + bucket) antes da prd | a decidir |
+| Production 9.1.1, binário único, PSA `restricted`, recursos 500m/2Gi–2 CPU/6Gi (prd) e 250m/1Gi–1 CPU/3Gi (hml), sem SMTP, Collabora nem ClamAV na fase 1 | **decidido** (usuário, 2026-12-03) |
+| `decomposeds3` com buckets `opencloud-hml` e `opencloud-prd` no **s3-03** | **decidido** (usuário, 2026-12-03). Foi recomendado o s3-01; o s3-03 concentra arquivos e backups no mesmo NAS (risco aceito) |
+| PVC `proxmox-ceph-hdd15k-retain`, 20Gi prd / 10Gi hml | **decidido** (usuário, 2026-12-03) |
+| 1 réplica fixa, sem HPA (exceção ao padrão 2–10) | **decidido** (usuário, 2026-12-03) |
+| Manifestos Kustomize próprios, modelo `gtec-kub-evolutionapi` | **decidido** (feitos em 2026-12-03) |
+| Keycloak `gtec` com autoprovisionamento e `idm` embutido; acesso só para quem está num grupo com role `opencloud*` | **decidido** (usuário, 2026-12-03) |
+| Exposição: prd na internet (domínio inteiro, debug fechado); hml só pela VPN | **decidido** (usuário, 2026-12-03) |
+| NetBird → ingress por HTTPS com o certificado padrão do ingress, como o metabase | **decidido** (usuário, 2026-12-03) |
+| Links públicos permitidos sem senha obrigatória | **decidido** (usuário, 2026-12-03) |
+| Backup: só o Velero (PVC diário, com o pod rodando); bucket sem cópia até o backup externo do RustFS | **decidido** (usuário, 2026-12-03), **risco aceito** |
+
+## Fatos levantados no provisionamento (2026-12-03, leitura no cluster)
+
+- O kub-30 tem **Velero** com kopia e schedules diário (7 dias), semanal (30 dias) e mensal (1 ano) para todos os namespaces, gravando no bucket `velero-kub-30-gtec-public` do s3-03.
+- O kub-30 **não tem cert-manager** (não existe a CRD `clusterissuer`). As anotações `letsencrypt-prod` dos vizinhos não têm efeito.
+- O único LoadBalancer é o VIP do ingress-nginx (10.100.30.21). Os serviços publicados entram por ele.
+- Não há VolumeSnapshotClass, CiliumNetworkPolicy nem CiliumClusterwideNetworkPolicy.
+- O certificado autoassinado do RustFS cobre os três tiers (`s3-0N.local`) e vale até 2036.
+- O OpenCloud 9.1.1 roda como UID 1000, e a porta de debug escuta só no loopback (o `/config` expõe segredos). A sonda é `opencloud proxy health`.

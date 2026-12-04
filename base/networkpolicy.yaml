@@ -1,0 +1,65 @@
+# Isolamento de rede do OpenCloud no kub-30-gtec-public (mesmo modelo da gtec-kub-evolutionapi).
+# - Entrada: só o ingress-nginx do RKE2 (kube-system) na porta 9200.
+# - Saída: DNS do cluster, RustFS (S3) e Keycloak. Mais nada: sem SMTP, sem internet geral.
+# - O kub-30 não tem CiliumNetworkPolicy/CiliumClusterwideNetworkPolicy (conferido em 2026-11-25
+#   na evolutionapi; reconferir com `kubectl get cnp,ccnp -A` antes do apply).
+#
+# Os IPs dos destinos foram resolvidos FORA do cluster (máquina ubuntu, 2026-12-03). Antes de
+# promover para prd, resolva de dentro do pod do hml (README, "Validação") e ajuste se diferir.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opencloud-networkpolicy
+  labels:
+    app.kubernetes.io/component: network
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opencloud
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rke2-ingress-nginx
+      ports:
+        - port: 9200
+          protocol: TCP
+  egress:
+    # CoreDNS do cluster
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # RustFS s3-03 interno (kub-10-tooling: s3-03.local.gtec.ifro.edu.br -> 10.100.10.21)
+    - to:
+        - ipBlock:
+            cidr: 10.100.10.21/32
+      ports:
+        - port: 443
+          protocol: TCP
+    # Keycloak (kub-20-gtec-core), descoberta OIDC, JWKS e userinfo pelo issuer público.
+    # keycloak(-hml).gtec.ifro.edu.br resolve para o NetBird (200.129.130.235). Se o NAT hairpin
+    # impedir esse caminho, a alternativa é o VIP do ingress do kub-20 (10.100.20.21), que serve
+    # o mesmo host (README, "Keycloak de dentro do cluster").
+    - to:
+        - ipBlock:
+            cidr: 200.129.130.235/32
+        - ipBlock:
+            cidr: 10.100.20.21/32
+      ports:
+        - port: 443
+          protocol: TCP

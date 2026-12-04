@@ -1,0 +1,65 @@
+# Configuração comum aos ambientes (OpenCloud 9.1.1, binário único).
+# O que muda por ambiente (URL, issuer, bucket, UUIDs) está em overlays/<amb>/configmap-patch.yaml.
+# Segredos ficam no Secret `opencloud-secret`, criado fora do Git (scripts/criar-secret.sh).
+#
+# Não há `opencloud init`: toda a configuração vem por variável de ambiente, sem opencloud.yaml.
+# Atenção: uma variável definida com valor vazio SOBRESCREVE o padrão (envdecode usa LookupEnv).
+# Não acrescente chaves vazias por engano. Também não defina OC_OIDC_CLIENT_ID: ela é atalho
+# para os client IDs do web, desktop, Android e iOS ao mesmo tempo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencloud-config
+  labels:
+    app.kubernetes.io/component: server
+data:
+  OC_LOG_LEVEL: "info"
+  OC_LOG_PRETTY: "false"
+  OC_LOG_COLOR: "false"
+
+  # Proxy: HTTP puro atrás do ingress-nginx (o TLS público termina no NetBird).
+  PROXY_TLS: "false"
+  PROXY_HTTP_ADDR: "0.0.0.0:9200"
+  # Verificação TLS ligada (Keycloak e S3). A confiança no certificado do RustFS vem de SSL_CERT_DIR.
+  OC_INSECURE: "false"
+  PROXY_ENABLE_BASIC_AUTH: "false"
+  # Porta de debug (healthz, readyz, metrics, /config) só no loopback, que é o padrão da imagem.
+  # O /config devolve segredos sem máscara: não abra em 0.0.0.0. As sondas usam `opencloud proxy health`.
+
+  # Keycloak externo com autoprovisionamento. O IdP embutido fica desligado; o LDAP embutido
+  # (idm) continua ligado, porque o OpenCloud precisa de um LDAP gravável próprio.
+  # Fonte: docs.opencloud.eu (keycloak.md e external-idp.md) e opencloud-compose stable-9.1 (idm/external-idp.yml).
+  OC_EXCLUDE_RUN_SERVICES: "idp"
+  OC_ADMIN_USER_ID: ""
+  IDM_CREATE_DEMO_USERS: "false"
+  PROXY_OIDC_REWRITE_WELLKNOWN: "true"
+  PROXY_OIDC_ACCESS_TOKEN_VERIFY_METHOD: "jwt"
+  PROXY_USER_OIDC_CLAIM: "sub"
+  PROXY_USER_CS3_CLAIM: "username"
+  PROXY_AUTOPROVISION_ACCOUNTS: "true"
+  PROXY_AUTOPROVISION_CLAIM_USERNAME: "sub"
+  # Papel pela claim `roles` do token: opencloudAdmin, opencloudSpaceAdmin, opencloudUser, opencloudGuest.
+  # Sem nenhuma dessas roles o login é recusado, e é isso que restringe o acesso ao grupo do Keycloak.
+  PROXY_ROLE_ASSIGNMENT_DRIVER: "oidc"
+  PROXY_ROLE_ASSIGNMENT_OIDC_CLAIM: "roles"
+  SETTINGS_SETUP_DEFAULT_ASSIGNMENTS: "false"
+  GRAPH_ASSIGN_DEFAULT_USER_ROLE: "false"
+  GRAPH_USERNAME_MATCH: "none"
+  # Client público do web no realm gtec ("web" seria genérico demais num realm compartilhado).
+  # Os clientes desktop e mobile usam IDs fixos nos aplicativos: OpenCloudDesktop, OpenCloudAndroid, OpenCloudIOS.
+  WEB_OIDC_CLIENT_ID: "opencloud-web"
+
+  # Armazenamento: conteúdo dos arquivos no RustFS (S3), metadados no PVC (/var/lib/opencloud).
+  # O driver não tem migração para outro: a escolha é definitiva para os dados gravados.
+  STORAGE_USERS_DRIVER: "decomposeds3"
+  STORAGE_SYSTEM_DRIVER: "decomposed"
+  # Endpoint interno do s3-03 (regra R7 do gtec-kub-rustfs: nunca o domínio público, por NAT hairpin).
+  STORAGE_USERS_DECOMPOSEDS3_ENDPOINT: "https://s3-03.local.gtec.ifro.edu.br"
+  STORAGE_USERS_DECOMPOSEDS3_REGION: "us-east-1"
+  STORAGE_USERS_EVENTS_NUM_CONSUMERS: "5"
+
+  # Trust store: o do sistema (Alpine) mais o certificado autoassinado do RustFS.
+  # SSL_CERT_DIR soma diretórios; SSL_CERT_FILE trocaria o bundle do sistema e quebraria o OIDC.
+  SSL_CERT_DIR: "/etc/ssl/certs:/etc/ssl/gtec"
+
+  PROXY_CSP_CONFIG_FILE_LOCATION: "/etc/opencloud-csp/csp.yaml"

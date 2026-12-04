@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - serviceaccount.yaml
+  - configmap.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+
+configMapGenerator:
+  # Política CSP do proxy (mesclada com a embutida, deepMerge na v9.1.1): libera o Keycloak do ambiente (IDP_DOMAIN).
+  - name: opencloud-csp
+    files:
+      - csp.yaml
+  # Certificado autoassinado do RustFS (s3-01/02/03.local, válido até 2036). Só o certificado
+  # público, nenhuma chave. Entra no trust store do Go por SSL_CERT_DIR (configmap.yaml).
+  - name: opencloud-ca-extra
+    files:
+      - rustfs.crt=certs/rustfs.crt

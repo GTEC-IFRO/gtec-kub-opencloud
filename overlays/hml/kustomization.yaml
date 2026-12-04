@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: opencloud-hml
+
+resources:
+  - namespace.yaml
+  - ../../base
+  - ingress.yaml
+
+# Versão fixada por overlay: o prd só recebe uma versão nova quando ela for promovida do hml.
+# 9.1.1 = canal Production (2026-11-17); digest do índice multi-arquitetura no Docker Hub.
+images:
+  - name: opencloudeu/opencloud
+    newTag: "9.1.1"
+    digest: sha256:d7d5b547f9e41db24f030d6a6857c4184752b2c875c936952ee0601b6531cd51
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: opencloud
+      app.kubernetes.io/instance: opencloud-hml
+      app.kubernetes.io/version: "9.1.1"
+      app.kubernetes.io/part-of: gtec-public
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false
+    includeTemplates: true
+
+patches:
+  - path: configmap-patch.yaml
+  - path: deployment-patch.yaml

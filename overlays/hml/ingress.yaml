@@ -1,0 +1,40 @@
+# Entrada pelo ingress-nginx do kub-30 (VIP 10.100.30.21). O acesso externo é pelo proxy
+# reverso do NetBird, que termina o TLS público. Mesmo padrão do metabase (dados.gtec): o
+# Secret opencloud-hml-tls não existe (o kub-30 não tem cert-manager) e o ingress-nginx serve o
+# certificado padrão dele para o NetBird.
+# DNS interno (Technitium), se necessário: opencloud.hml.gtec.ifro.edu.br -> 10.100.30.21.
+#
+# Anotações conforme docs.opencloud.eu (docker-external-proxy): sem buffering (essencial para
+# SSE e uploads TUS) e timeouts de 1 h. proxy-body-size: blocos TUS são de 10 MB, mas clientes
+# WebDAV enviam o arquivo inteiro num PUT; 1 GiB é o limite por requisição.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: opencloud-ingress
+  labels:
+    app.kubernetes.io/component: ingress
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+    nginx.ingress.kubernetes.io/proxy-body-size: "1024m"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-next-upstream: "off"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: opencloud.hml.gtec.ifro.edu.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: opencloud
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - opencloud.hml.gtec.ifro.edu.br
+      secretName: opencloud-hml-tls

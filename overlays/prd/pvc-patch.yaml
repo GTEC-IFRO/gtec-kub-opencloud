@@ -1,0 +1,9 @@
+# prd: 20Gi de metadados (base = 10Gi do hml). A classe permite expansão sem recriar.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opencloud-data
+spec:
+  resources:
+    requests:
+      storage: 20Gi
